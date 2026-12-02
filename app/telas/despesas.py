@@ -11,7 +11,9 @@ from decimal import Decimal
 from tkinter import messagebox, ttk
 
 import db
-from componentes import Campo, Formulario, Tabela, carregar_opcoes, formatar, id_da_opcao
+from componentes import (Campo, Formulario, Tabela, avisar, cabecalho, card,
+                         carregar_opcoes, id_da_opcao, moeda)
+from estilo import COR, estilo_barra
 from telas.cadastros import SQL_OPCOES_DESTINO, SQL_OPCOES_VIAGEM
 
 TODAS = "(todas as viagens)"
@@ -72,80 +74,106 @@ SQL_EXCLUIR_DESPESA = "DELETE FROM despesas WHERE id_despesas = %(id_despesas)s"
 
 class TelaDespesas(ttk.Frame):
     def __init__(self, master):
-        super().__init__(master, padding=10)
+        super().__init__(master, padding=(28, 22))
         self.id_atual = None
 
-        ttk.Label(self, text="Despesas, transportes e hospedagens",
-                  style="Titulo.TLabel").pack(anchor="w")
+        cabecalho(self, "Despesas",
+                  "Gastos gerais, transportes e hospedagens de cada viagem.")
 
-        # ---- filtro por viagem + resumo do orçamento ----
-        filtro = ttk.Frame(self)
-        filtro.pack(fill="x", pady=(6, 0))
-        ttk.Label(filtro, text="Mostrar despesas de:").pack(side="left")
-        self.filtro_viagem = ttk.Combobox(filtro, state="readonly", width=45)
-        self.filtro_viagem.pack(side="left", padx=4)
-        self.filtro_viagem.bind("<<ComboboxSelected>>", lambda _e: self.listar())
-        self.resumo = ttk.Label(filtro, text="", style="Destaque.TLabel")
-        self.resumo.pack(side="left", padx=12)
+        # ---- filtro por viagem + barra do orçamento ----
+        cartao, conteudo = card(self, padding=(16, 12))
+        cartao.pack(fill="x")
+        ttk.Label(conteudo, text="VIAGEM", style="Secao.TLabel").grid(
+            row=0, column=0, sticky="w")
+        self.filtro_viagem = ttk.Combobox(conteudo, state="readonly", width=42)
+        self.filtro_viagem.grid(row=1, column=0, sticky="w", pady=(4, 0))
+        self.filtro_viagem.bind("<<ComboboxSelected>>", lambda _e: self._ao_filtrar())
 
-        # ---- dados comuns (superclasse DESPESAS) ----
-        caixa = ttk.LabelFrame(self, text="Despesa", padding=6)
-        caixa.pack(fill="x", pady=6)
-        self.form_despesa = Formulario(caixa, [
+        self.resumo = ttk.Label(conteudo, text="", style="CardNegrito.TLabel")
+        self.resumo.grid(row=0, column=1, sticky="e", padx=(24, 0))
+        self.barra = ttk.Progressbar(conteudo, maximum=100, value=0,
+                                     style="Verde.Horizontal.TProgressbar")
+        self.barra.grid(row=1, column=1, sticky="ew", padx=(24, 0), pady=(8, 0))
+        conteudo.columnconfigure(1, weight=1)
+
+        # ---- formulário (superclasse DESPESAS + especializações) ----
+        cartao, conteudo = card(self)
+        cartao.pack(fill="x", pady=14)
+        topo = ttk.Frame(conteudo, style="Interno.TFrame")
+        topo.pack(fill="x", pady=(0, 8))
+        ttk.Label(topo, text="DADOS DA DESPESA", style="Secao.TLabel").pack(side="left")
+        self.modo = ttk.Label(topo, text="NOVA", style="Modo.TLabel")
+        self.modo.pack(side="right")
+
+        self.form_despesa = Formulario(conteudo, [
             Campo("id_despesas", "Código", "inteiro", somente_leitura=True, largura=10),
             Campo("nome", "Descrição", obrigatorio=True, largura=30),
             Campo("valor", "Valor (R$)", "numero", obrigatorio=True, largura=12),
             Campo("id_viagem", "Viagem", "fk", obrigatorio=True,
                   sql_opcoes=SQL_OPCOES_VIAGEM, largura=40),
-        ])
-        self.form_despesa.grid(row=0, column=0, sticky="w")
+        ], colunas=4)
+        self.form_despesa.pack(fill="x")
 
-        categorias = ttk.Frame(caixa)
-        categorias.grid(row=1, column=0, sticky="w", pady=(4, 0))
-        ttk.Label(categorias, text="Categoria:").pack(side="left", padx=(8, 4))
+        categorias = ttk.Frame(conteudo, style="Interno.TFrame")
+        categorias.pack(fill="x", pady=(6, 4))
+        ttk.Label(categorias, text="Categoria:", style="Campo.TLabel").pack(side="left")
         self.categoria = tk.StringVar(value="Outra")
         for nome in ("Outra", "Transporte", "Hospedagem"):
             ttk.Radiobutton(categorias, text=nome, value=nome, variable=self.categoria,
-                            command=self._mostrar_subformulario).pack(side="left", padx=4)
+                            style="Card.TRadiobutton",
+                            command=self._mostrar_subformulario).pack(side="left", padx=10)
 
-        # ---- especializações ----
-        self.caixa_transporte = ttk.LabelFrame(self, text="Transporte", padding=6)
+        # Especializações: só uma fica visível por vez
+        self.caixa_transporte = ttk.Frame(conteudo, style="Interno.TFrame")
+        ttk.Label(self.caixa_transporte, text="TRANSPORTE", style="Secao.TLabel").pack(
+            anchor="w", pady=(6, 2))
         self.form_transporte = Formulario(self.caixa_transporte, [
             Campo("tipo", "Tipo", "lista",
                   opcoes=["Avião", "Ônibus", "Carro", "4x4", "Barco", "Trem", "Outro"],
                   largura=12),
-            Campo("nome_empresa", "Empresa", largura=25),
             Campo("data_hora_partida", "Partida", "datahora", obrigatorio=True, largura=16),
             Campo("data_hora_chegada", "Chegada", "datahora", obrigatorio=True, largura=16),
-            Campo("loc_origem", "Origem", largura=25),
-            Campo("loc_destino", "Destino", largura=25),
+            Campo("nome_empresa", "Empresa", largura=20),
+            Campo("loc_origem", "Origem", largura=20),
+            Campo("loc_destino", "Destino", largura=20),
         ])
-        self.form_transporte.pack(anchor="w")
+        self.form_transporte.pack(fill="x")
 
-        self.caixa_hospedagem = ttk.LabelFrame(self, text="Hospedagem", padding=6)
+        self.caixa_hospedagem = ttk.Frame(conteudo, style="Interno.TFrame")
+        ttk.Label(self.caixa_hospedagem, text="HOSPEDAGEM", style="Secao.TLabel").pack(
+            anchor="w", pady=(6, 2))
         self.form_hospedagem = Formulario(self.caixa_hospedagem, [
-            Campo("nome_local", "Nome do local", largura=25),
+            Campo("nome_local", "Nome do local", largura=22),
             Campo("tipo", "Tipo", "lista",
                   opcoes=["Hotel", "Pousada", "Hostel", "Apartamento", "Camping", "Outro"],
                   largura=12),
+            Campo("id_destino", "Destino", "fk", obrigatorio=True,
+                  sql_opcoes=SQL_OPCOES_DESTINO, largura=30),
             Campo("data_entrada", "Entrada", "data", obrigatorio=True, largura=12),
             Campo("data_saida", "Saída", "data", obrigatorio=True, largura=12),
-            Campo("id_destino", "Destino", "fk", obrigatorio=True,
-                  sql_opcoes=SQL_OPCOES_DESTINO, largura=35),
         ])
-        self.form_hospedagem.pack(anchor="w")
+        self.form_hospedagem.pack(fill="x")
 
-        # ---- botões ----
-        self.botoes = ttk.Frame(self)
-        self.botoes.pack(fill="x")
-        ttk.Button(self.botoes, text="Novo", command=self.novo).pack(side="left")
-        ttk.Button(self.botoes, text="Salvar", command=self.salvar).pack(side="left", padx=4)
-        ttk.Button(self.botoes, text="Excluir", command=self.excluir).pack(side="left")
-        self.modo = ttk.Label(self.botoes, text="Modo: inclusão", foreground="gray")
-        self.modo.pack(side="left", padx=12)
+        self.botoes = ttk.Frame(conteudo, style="Interno.TFrame")
+        self.botoes.pack(fill="x", pady=(10, 0))
+        ttk.Button(self.botoes, text="Salvar", style="Primario.TButton",
+                   command=self.salvar).pack(side="left")
+        ttk.Button(self.botoes, text="Limpar / Nova", command=self.novo).pack(
+            side="left", padx=8)
+        ttk.Button(self.botoes, text="Excluir", style="Perigo.TButton",
+                   command=self.excluir).pack(side="right")
 
-        self.tabela = Tabela(self, altura=9)
-        self.tabela.pack(fill="both", expand=True, pady=(8, 0))
+        # ---- lista ----
+        cartao, conteudo = card(self)
+        cartao.pack(fill="both", expand=True)
+        barra = ttk.Frame(conteudo, style="Interno.TFrame")
+        barra.pack(fill="x", pady=(0, 10))
+        ttk.Label(barra, text="DESPESAS LANÇADAS", style="Secao.TLabel").pack(side="left")
+        self.contador = ttk.Label(barra, text="", style="CardSuave.TLabel")
+        self.contador.pack(side="left", padx=10)
+
+        self.tabela = Tabela(conteudo, altura=6)
+        self.tabela.pack(fill="both", expand=True)
         self.tabela.arvore.bind("<<TreeviewSelect>>", self._ao_selecionar)
 
     # --------------------------------------------------------------
@@ -154,15 +182,21 @@ class TelaDespesas(ttk.Frame):
             self.form_despesa.recarregar_opcoes()
             self.form_hospedagem.recarregar_opcoes()
             atual = self.filtro_viagem.get()
-            self.filtro_viagem.configure(values=[TODAS] + carregar_opcoes(SQL_OPCOES_VIAGEM))
-            self.filtro_viagem.set(atual or TODAS)
-            self.listar()
+            opcoes = [TODAS] + carregar_opcoes(SQL_OPCOES_VIAGEM)
         except db.ErroBanco as erro:
             messagebox.showerror("Erro", str(erro))
+            return
+        self.filtro_viagem.configure(values=opcoes)
+        self.filtro_viagem.set(atual if atual in opcoes else TODAS)
+        self.listar()
 
     def _viagem_filtrada(self):
         texto = self.filtro_viagem.get()
         return None if texto in ("", TODAS) else id_da_opcao(texto)
+
+    def _ao_filtrar(self):
+        self.novo()
+        self.listar()
 
     def listar(self):
         id_viagem = self._viagem_filtrada()
@@ -175,30 +209,39 @@ class TelaDespesas(ttk.Frame):
             messagebox.showerror("Erro", str(erro))
             return
         self.tabela.mostrar(colunas, linhas)
+        total_linhas = len(linhas)
+        self.contador.configure(
+            text=f"{total_linhas} despesa{'s' if total_linhas != 1 else ''}")
 
-        if not orc:  # todas as viagens (ou viagem excluída em outra aba)
+        if not orc:  # todas as viagens (ou viagem excluída em outra tela)
             total = sum((linha[4] for linha in linhas), Decimal(0))
-            self.resumo.configure(text=f"Total geral: R$ {formatar(total)}",
-                                  foreground="black")
+            self.resumo.configure(text=f"Total de todas as viagens: {moeda(total)}",
+                                  foreground=COR["texto"])
+            self.barra.grid_remove()
             return
+
         orcamento, total, saldo, percentual, situacao = orc[0]
-        if orcamento is None:
-            texto = f"Gasto: R$ {formatar(total)}  |  {situacao}"
-        else:
-            texto = (f"Orçamento: R$ {formatar(orcamento)}  |  Gasto: R$ {formatar(total)}"
-                     f" ({formatar(percentual)}%)  |  Saldo: R$ {formatar(saldo)}"
-                     f"  |  {situacao}")
+        if orcamento is None or percentual is None:
+            self.resumo.configure(text=f"Gasto: {moeda(total)}  ·  sem orçamento definido",
+                                  foreground=COR["texto"])
+            self.barra.grid_remove()
+            return
+
         self.resumo.configure(
-            text=texto,
-            foreground="firebrick" if situacao == "Orçamento excedido" else "darkgreen")
+            text=(f"{moeda(total)} de {moeda(orcamento)}  ({float(percentual):.0f}%)"
+                  f"  ·  saldo {moeda(saldo)}  ·  {situacao}"),
+            foreground=COR["perigo"] if situacao == "Orçamento excedido" else COR["texto"])
+        self.barra.configure(value=min(float(percentual), 100),
+                             style=estilo_barra(percentual))
+        self.barra.grid()
 
     def _mostrar_subformulario(self):
         self.caixa_transporte.pack_forget()
         self.caixa_hospedagem.pack_forget()
         if self.categoria.get() == "Transporte":
-            self.caixa_transporte.pack(fill="x", pady=(0, 6), before=self.botoes)
+            self.caixa_transporte.pack(fill="x", before=self.botoes)
         elif self.categoria.get() == "Hospedagem":
-            self.caixa_hospedagem.pack(fill="x", pady=(0, 6), before=self.botoes)
+            self.caixa_hospedagem.pack(fill="x", before=self.botoes)
 
     def novo(self):
         self.id_atual = None
@@ -209,7 +252,8 @@ class TelaDespesas(ttk.Frame):
             self.form_despesa.preencher({"id_viagem": viagem})
         self.categoria.set("Outra")
         self._mostrar_subformulario()
-        self.modo.configure(text="Modo: inclusão")
+        self.tabela.arvore.selection_remove(self.tabela.arvore.selection())
+        self.modo.configure(text="NOVA")
 
     def _ao_selecionar(self, _evento):
         linha = self.tabela.linha_selecionada()
@@ -222,6 +266,8 @@ class TelaDespesas(ttk.Frame):
             col_h, dados_h = db.consultar(SQL_BUSCAR_HOSPEDAGEM, chave)
         except db.ErroBanco as erro:
             messagebox.showerror("Erro", str(erro))
+            return
+        if not dados:
             return
 
         self.id_atual = linha[0]
@@ -237,7 +283,7 @@ class TelaDespesas(ttk.Frame):
         else:
             self.categoria.set("Outra")
         self._mostrar_subformulario()
-        self.modo.configure(text="Modo: alteração")
+        self.modo.configure(text="EDITANDO")
 
     def salvar(self):
         categoria = self.categoria.get()
@@ -272,15 +318,15 @@ class TelaDespesas(ttk.Frame):
             messagebox.showerror("Operação não permitida", str(erro))
             return
 
-        messagebox.showinfo("Sucesso", "Despesa gravada.")
         self.novo()
         self.listar()
+        avisar("Despesa gravada com sucesso.")
 
     def excluir(self):
         if self.id_atual is None:
             messagebox.showwarning("Atenção", "Selecione uma despesa na lista.")
             return
-        if not messagebox.askyesno("Confirmar", "Excluir a despesa selecionada?"):
+        if not messagebox.askyesno("Confirmar exclusão", "Excluir a despesa selecionada?"):
             return
         try:
             db.executar(SQL_EXCLUIR_DESPESA, {"id_despesas": self.id_atual})
@@ -289,3 +335,4 @@ class TelaDespesas(ttk.Frame):
             return
         self.novo()
         self.listar()
+        avisar("Despesa excluída.")

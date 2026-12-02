@@ -7,7 +7,8 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 import db
-from componentes import Tabela
+from componentes import Tabela, cabecalho, card
+from estilo import COR, FONTE, caixa_codigo
 
 RELATORIOS = {
     "Controle de orçamento por viagem (RN04)": (
@@ -119,36 +120,63 @@ ORDER BY h.data_entrada;"""),
 
 class TelaRelatorios(ttk.Frame):
     def __init__(self, master):
-        super().__init__(master, padding=10)
-        ttk.Label(self, text="Orçamento e relatórios", style="Titulo.TLabel").pack(anchor="w")
+        super().__init__(master, padding=(28, 22))
+        cabecalho(self, "Orçamento e relatórios",
+                  "Consultas prontas: o SQL executado aparece junto com o resultado.")
 
-        topo = ttk.Frame(self)
-        topo.pack(fill="x", pady=6)
-        ttk.Label(topo, text="Relatório:").pack(side="left")
-        self.escolha = ttk.Combobox(topo, state="readonly", width=50,
-                                    values=list(RELATORIOS))
-        self.escolha.pack(side="left", padx=4)
-        self.escolha.bind("<<ComboboxSelected>>", lambda _e: self.executar())
-        ttk.Button(topo, text="Executar", command=self.executar).pack(side="left")
+        corpo = ttk.Frame(self)
+        corpo.pack(fill="both", expand=True)
+        corpo.columnconfigure(1, weight=1)
+        corpo.rowconfigure(0, weight=1)
 
-        self.descricao = ttk.Label(self, text="")
-        self.descricao.pack(anchor="w")
+        # ---- lista de relatórios ----
+        cartao, conteudo = card(corpo, "Relatórios", padding=(0, 16))
+        cartao.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
+        conteudo.winfo_children()[0].pack_configure(padx=16)  # título do cartão
+        self.lista = tk.Listbox(
+            conteudo, width=36, activestyle="none", exportselection=False,
+            font=FONTE["normal"], relief="flat", borderwidth=0, highlightthickness=0,
+            background=COR["card"], foreground=COR["texto"],
+            selectbackground=COR["primaria_clara"], selectforeground=COR["primaria"])
+        for titulo in RELATORIOS:
+            self.lista.insert(tk.END, "  " + titulo)
+        self.lista.pack(fill="both", expand=True)
+        self.lista.bind("<<ListboxSelect>>", lambda _e: self.executar())
 
-        self.sql = tk.Text(self, height=8, font=("Consolas", 10), background="#f6f6f6")
-        self.sql.pack(fill="x", pady=6)
+        # ---- SQL + resultado ----
+        cartao, conteudo = card(corpo)
+        cartao.grid(row=0, column=1, sticky="nsew")
+        self.titulo = ttk.Label(conteudo, text="", style="CardNegrito.TLabel")
+        self.titulo.pack(anchor="w")
+        self.descricao = ttk.Label(conteudo, text="", style="CardSuave.TLabel")
+        self.descricao.pack(anchor="w", pady=(2, 10))
+
+        ttk.Label(conteudo, text="SQL EXECUTADO", style="Secao.TLabel").pack(anchor="w")
+        self.sql = caixa_codigo(conteudo, altura=9)
+        self.sql.pack(fill="x", pady=(4, 12))
         self.sql.configure(state="disabled")
 
-        self.tabela = Tabela(self)
+        barra = ttk.Frame(conteudo, style="Interno.TFrame")
+        barra.pack(fill="x", pady=(0, 6))
+        ttk.Label(barra, text="RESULTADO", style="Secao.TLabel").pack(side="left")
+        self.contador = ttk.Label(barra, text="", style="CardSuave.TLabel")
+        self.contador.pack(side="left", padx=10)
+
+        self.tabela = Tabela(conteudo, altura=8)
         self.tabela.pack(fill="both", expand=True)
 
-        self.escolha.current(0)
+        self.lista.selection_set(0)
 
     def atualizar(self):
         self.executar()
 
     def executar(self):
-        titulo = self.escolha.get()
+        selecao = self.lista.curselection()
+        if not selecao:
+            return
+        titulo = list(RELATORIOS)[selecao[0]]
         descricao, sql = RELATORIOS[titulo]
+        self.titulo.configure(text=titulo)
         self.descricao.configure(text=descricao)
         self.sql.configure(state="normal")
         self.sql.delete("1.0", tk.END)
@@ -160,3 +188,5 @@ class TelaRelatorios(ttk.Frame):
             messagebox.showerror("Erro", str(erro))
             return
         self.tabela.mostrar(colunas, linhas)
+        total = len(linhas)
+        self.contador.configure(text=f"{total} linha{'s' if total != 1 else ''}")
