@@ -38,7 +38,9 @@ def tela_viagens(master):
         Campo("orcamento", "Orçamento (R$)", "numero", largura=12),
     ]
     return TelaCadastro(
-        master, "Viagens", campos, chave=["id_viagem"],
+        master, "Viagens", campos,
+        descricao="Planeje as viagens com período e orçamento.",
+        chave=["id_viagem"],
         sql_listar="""
             SELECT v.id_viagem, v.nome, v.data_inicio, v.data_fim,
                    v.orcamento, o.total_despesas, o.situacao
@@ -82,7 +84,9 @@ def tela_viajantes(master):
               opcoes=["Passaporte", "RG", "CNH", "Outro"], largura=15),
     ]
     return TelaCadastro(
-        master, "Viajantes", campos, chave=["id_viajante"],
+        master, "Viajantes", campos,
+        descricao="Pessoas que participam das viagens.",
+        chave=["id_viajante"],
         sql_listar="""
             SELECT vj.id_viajante, vj.nome, vj.tipo_documento,
                    COUNT(r.id_viagem) AS viagens
@@ -124,7 +128,8 @@ def tela_reservas(master):
               sql_opcoes=SQL_OPCOES_VIAGEM, largura=40),
     ]
     return TelaCadastro(
-        master, "Reservas (viajantes de cada viagem)", campos,
+        master, "Reservas", campos,
+        descricao="Quem vai em cada viagem.",
         chave=["id_viajante", "id_viagem"],
         sql_listar="""
             SELECT r.id_viajante, r.id_viagem,
@@ -171,7 +176,9 @@ def tela_destinos(master):
         Campo("pais", "País", obrigatorio=True),
     ]
     return TelaCadastro(
-        master, "Destinos", campos, chave=["id_destino"],
+        master, "Destinos", campos,
+        descricao="Cidades que podem fazer parte das viagens.",
+        chave=["id_destino"],
         sql_listar="""
             SELECT d.id_destino, d.cidade, d.estado, d.pais,
                    COUNT(p.id_passeio) AS passeios
@@ -213,7 +220,9 @@ def tela_passeios(master):
               sql_opcoes=SQL_OPCOES_DESTINO, largura=35),
     ]
     return TelaCadastro(
-        master, "Passeios (catálogo por destino)", campos, chave=["id_passeio"],
+        master, "Passeios", campos,
+        descricao="Atividades turísticas disponíveis em cada destino.",
+        chave=["id_passeio"],
         sql_listar="""
             SELECT p.id_passeio, p.nome, p.descricao, d.cidade, d.estado
             FROM passeios p
@@ -254,7 +263,9 @@ def tela_destinos_viagem(master):
         Campo("data_fim", "Saída", "data", largura=12),
     ]
     return TelaCadastro(
-        master, "Destinos de cada viagem", campos, chave=["id_viagem", "id_destino"],
+        master, "Destinos da viagem", campos,
+        descricao="Quais destinos cada viagem visita e em quais datas.",
+        chave=["id_viagem", "id_destino"],
         sql_listar="""
             SELECT dv.id_viagem, dv.id_destino, v.nome AS viagem,
                    d.cidade, d.estado, dv.data_inicio, dv.data_fim
@@ -303,7 +314,8 @@ def tela_agenda_passeios(master):
               opcoes=["Manhã", "Tarde", "Noite"], largura=10),
     ]
     return TelaCadastro(
-        master, "Agenda de passeios da viagem", campos,
+        master, "Agenda de passeios", campos,
+        descricao="Passeios marcados por dia e turno (um por turno).",
         chave=["id_viagem", "id_passeio"],
         sql_listar="""
             SELECT pv.id_viagem, pv.id_passeio, v.nome AS viagem,
