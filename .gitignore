@@ -4,9 +4,10 @@
 # Arquivos temporários do Python
 __pycache__/
 *.pyc
-
 # Configurações locais
 .env
-
 # Arquivos temporários do sistema
-*.log
+*.logapp/config.ini
+venv/
+.vscode/
+.dbeaver/
