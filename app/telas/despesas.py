@@ -16,12 +16,13 @@ from componentes import (Campo, Formulario, Tabela, avisar, cabecalho, card,
 from estilo import COR, estilo_barra
 from telas.cadastros import SQL_OPCOES_DESTINO, SQL_OPCOES_VIAGEM
 
-TODAS = "(todas as viagens)"
+TODAS = "(todas as viagens)"  # para o VIAJANTE: todas as viagens dele
 
 SQL_LISTAR = """
     SELECT dd.id_despesas, dd.viagem, dd.despesa, dd.categoria, dd.valor
     FROM vw_despesas_detalhadas dd
-    WHERE %(id_viagem)s IS NULL OR dd.id_viagem = %(id_viagem)s
+    WHERE (%(id_viagem)s IS NULL OR dd.id_viagem = %(id_viagem)s)
+      AND pode_acessar_viagem(dd.id_viagem)
     ORDER BY dd.viagem, dd.id_despesas
 """
 
@@ -215,7 +216,7 @@ class TelaDespesas(ttk.Frame):
 
         if not orc:  # todas as viagens (ou viagem excluída em outra tela)
             total = sum((linha[4] for linha in linhas), Decimal(0))
-            self.resumo.configure(text=f"Total de todas as viagens: {moeda(total)}",
+            self.resumo.configure(text=f"Total das viagens listadas: {moeda(total)}",
                                   foreground=COR["texto"])
             self.barra.grid_remove()
             return

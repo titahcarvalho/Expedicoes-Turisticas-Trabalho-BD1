@@ -1,14 +1,21 @@
 """
 Telas de cadastro simples. Cada função monta uma TelaCadastro
 informando os comandos SQL escritos à mão para aquela tabela.
+
+Controle de acesso: as consultas usam a função do banco
+pode_acessar_viagem(id_viagem), que devolve TRUE para o ADMIN e, para um
+VIAJANTE, só nas viagens em que ele tem reserva (sql/06_Usuarios.sql).
+Assim o mesmo SQL serve aos dois perfis.
 """
 
+import sessao
 from componentes import Campo, TelaCadastro
 
 # Listas de opções reutilizadas (SELECT id, descrição)
 SQL_OPCOES_VIAGEM = """
     SELECT id_viagem, nome || ' (' || to_char(data_inicio, 'DD/MM/YYYY') || ')'
     FROM viagem
+    WHERE pode_acessar_viagem(id_viagem)
     ORDER BY data_inicio
 """
 SQL_OPCOES_VIAJANTE = "SELECT id_viajante, nome FROM viajante ORDER BY nome"
@@ -37,9 +44,11 @@ def tela_viagens(master):
         Campo("data_fim", "Término", "data", obrigatorio=True, largura=12),
         Campo("orcamento", "Orçamento (R$)", "numero", largura=12),
     ]
+    admin = sessao.eh_admin()
     return TelaCadastro(
-        master, "Viagens", campos,
-        descricao="Planeje as viagens com período e orçamento.",
+        master, "Viagens" if admin else "Minhas viagens", campos,
+        descricao=("Planeje as viagens com período e orçamento." if admin else
+                   "Suas viagens. Ao criar uma viagem você entra nela automaticamente."),
         chave=["id_viagem"],
         sql_listar="""
             SELECT v.id_viagem, v.nome, v.data_inicio, v.data_fim,
@@ -47,6 +56,7 @@ def tela_viagens(master):
             FROM viagem v
             JOIN vw_orcamento_viagem o ON o.id_viagem = v.id_viagem
             WHERE v.nome ILIKE %(busca)s
+              AND pode_acessar_viagem(v.id_viagem)
             ORDER BY v.data_inicio
         """,
         sql_buscar="""
@@ -127,9 +137,11 @@ def tela_reservas(master):
         Campo("id_viagem", "Viagem", "fk", obrigatorio=True,
               sql_opcoes=SQL_OPCOES_VIAGEM, largura=40),
     ]
+    admin = sessao.eh_admin()
     return TelaCadastro(
-        master, "Reservas", campos,
-        descricao="Quem vai em cada viagem.",
+        master, "Reservas" if admin else "Participantes", campos,
+        descricao=("Quem vai em cada viagem." if admin else
+                   "Quem vai com você em cada viagem. Inclua seus companheiros de viagem."),
         chave=["id_viajante", "id_viagem"],
         sql_listar="""
             SELECT r.id_viajante, r.id_viagem,
@@ -138,7 +150,8 @@ def tela_reservas(master):
             FROM reserva r
             JOIN viajante vj ON vj.id_viajante = r.id_viajante
             JOIN viagem v    ON v.id_viagem = r.id_viagem
-            WHERE vj.nome ILIKE %(busca)s OR v.nome ILIKE %(busca)s
+            WHERE (vj.nome ILIKE %(busca)s OR v.nome ILIKE %(busca)s)
+              AND pode_acessar_viagem(r.id_viagem)
             ORDER BY v.data_inicio, vj.nome
         """,
         sql_buscar="""
@@ -175,9 +188,13 @@ def tela_destinos(master):
         Campo("estado", "Estado"),
         Campo("pais", "País", obrigatorio=True),
     ]
+    admin = sessao.eh_admin()
     return TelaCadastro(
         master, "Destinos", campos,
-        descricao="Cidades que podem fazer parte das viagens.",
+        descricao=("Cidades que podem fazer parte das viagens." if admin else
+                   "Catálogo de cidades. Você pode incluir novas; alterar e excluir "
+                   "é com o administrador."),
+        permite_excluir=admin,
         chave=["id_destino"],
         sql_listar="""
             SELECT d.id_destino, d.cidade, d.estado, d.pais,
@@ -219,9 +236,13 @@ def tela_passeios(master):
         Campo("id_destino", "Destino", "fk", obrigatorio=True,
               sql_opcoes=SQL_OPCOES_DESTINO, largura=35),
     ]
+    admin = sessao.eh_admin()
     return TelaCadastro(
         master, "Passeios", campos,
-        descricao="Atividades turísticas disponíveis em cada destino.",
+        descricao=("Atividades turísticas disponíveis em cada destino." if admin else
+                   "Catálogo de passeios. Você pode incluir novos; alterar e excluir "
+                   "é com o administrador."),
+        permite_excluir=admin,
         chave=["id_passeio"],
         sql_listar="""
             SELECT p.id_passeio, p.nome, p.descricao, d.cidade, d.estado
@@ -272,7 +293,8 @@ def tela_destinos_viagem(master):
             FROM destino_via dv
             JOIN viagem v   ON v.id_viagem = dv.id_viagem
             JOIN destinos d ON d.id_destino = dv.id_destino
-            WHERE v.nome ILIKE %(busca)s OR d.cidade ILIKE %(busca)s
+            WHERE (v.nome ILIKE %(busca)s OR d.cidade ILIKE %(busca)s)
+              AND pode_acessar_viagem(dv.id_viagem)
             ORDER BY v.data_inicio, dv.data_inicio
         """,
         sql_buscar="""
@@ -325,7 +347,8 @@ def tela_agenda_passeios(master):
             JOIN viagem v   ON v.id_viagem = pv.id_viagem
             JOIN passeios p ON p.id_passeio = pv.id_passeio
             JOIN destinos d ON d.id_destino = p.id_destino
-            WHERE v.nome ILIKE %(busca)s OR p.nome ILIKE %(busca)s
+            WHERE (v.nome ILIKE %(busca)s OR p.nome ILIKE %(busca)s)
+              AND pode_acessar_viagem(pv.id_viagem)
             ORDER BY pv.data_inicio,
                      CASE pv.turno WHEN 'Manhã' THEN 1 WHEN 'Tarde' THEN 2 ELSE 3 END
         """,

@@ -19,6 +19,7 @@ SQL_VIAGEM = """
     FROM vw_resumo_viagem r
     JOIN vw_orcamento_viagem o ON o.id_viagem = r.id_viagem
     WHERE r.id_viagem = %(id_viagem)s
+      AND pode_acessar_viagem(r.id_viagem)
 """
 
 SQL_VIAJANTES = """

@@ -21,6 +21,7 @@ O desenvolvimento contempla a modelagem conceitual por meio do Diagrama Entidade
 - **Gerenciamento de transportes:** registrar deslocamentos, incluindo origem, destino, datas e horários.
 - **Controle de despesas:** registrar gastos e acompanhar o orçamento planejado.
 - **Organização de roteiros diários:** planejar as atividades previstas para cada dia da viagem.
+- **Login de usuários (RF08):** cada pessoa entra com a própria conta. O **ADMIN** vê o sistema inteiro; o **VIAJANTE** vê e altera só as viagens de que participa.
 
 ## Tecnologias utilizadas
 
@@ -38,22 +39,26 @@ O desenvolvimento contempla a modelagem conceitual por meio do Diagrama Entidade
 ```
 expedicoes-turisticas/
 ├── app/                      Aplicação Python/Tkinter
-│   ├── main.py               Janela principal (abas)
+│   ├── main.py               Login e janela principal (menu de cada perfil)
 │   ├── db.py                 Conexão, execução de SQL e tradução de erros
+│   ├── sessao.py             Login, criação de conta e usuário conectado
 │   ├── componentes.py        Formulário, tabela e tela de cadastro reutilizáveis
 │   ├── config.exemplo.ini    Modelo do arquivo de conexão
 │   └── telas/
 │       ├── cadastros.py      Viagens, viajantes, reservas, destinos, passeios, agenda
 │       ├── despesas.py       Despesas + especializações (transporte/hospedagem)
 │       ├── roteiro.py        Roteiro diário da viagem
-│       └── relatorios.py     Orçamento e consultas gerenciais
+│       ├── relatorios.py     Orçamento e consultas gerenciais
+│       ├── login.py          Tela de login e de criação de conta
+│       └── contas.py         Usuários (ADMIN) e Minha conta
 ├── sql/
 │   ├── 00_Reset.sql          Apaga tudo (para recriar do zero)
 │   ├── 01_Tabelas.sql        CREATE TABLE
 │   ├── 02_Triggers.sql       Regras de negócio (RN05, RN06, RN07...)
 │   ├── 03_Views.sql          Views de orçamento, resumo e roteiro
 │   ├── 04_Dados.sql          Povoamento inicial
-│   └── 05_Consultas.sql      Consultas de conferência
+│   ├── 05_Consultas.sql      Consultas de conferência
+│   └── 06_Usuarios.sql       Login, perfis e controle de acesso (RN08 a RN11)
 ├── modelagem/                DER (Chen) e modelo lógico (brModelo)
 ├── documentacao/             Requisitos, modelo conceitual e relacional
 ├── requirements.txt
@@ -71,7 +76,10 @@ sql/01_Tabelas.sql
 sql/02_Triggers.sql
 sql/03_Views.sql
 sql/04_Dados.sql
+sql/06_Usuarios.sql
 ```
+
+O `06_Usuarios.sql` usa a extensão `pgcrypto`, que já vem com o PostgreSQL no Debian/Ubuntu e no instalador do Windows.
 
 Para recomeçar do zero, execute antes o `sql/00_Reset.sql`.
 
@@ -79,7 +87,7 @@ Pelo terminal:
 
 ```bash
 createdb -U postgres expedicoes
-for f in 01_Tabelas 02_Triggers 03_Views 04_Dados; do psql -U postgres -d expedicoes -f sql/$f.sql; done
+for f in 01_Tabelas 02_Triggers 03_Views 04_Dados 06_Usuarios; do psql -U postgres -d expedicoes -f sql/$f.sql; done
 ```
 
 ### 2. Configurar a conexão
@@ -96,10 +104,25 @@ python main.py
 
 > No Linux pode ser necessário instalar o Tkinter: `sudo apt install python3-tk`.
 
+### 4. Entrar no sistema
+
+| Login | Senha | Perfil | O que vê |
+|---|---|---|---|
+| `admin` | `admin123` | ADMIN | Todas as viagens, cadastros, usuários e relatórios |
+| `eduardo` | `123456` | VIAJANTE | Só Cidades Históricas e Tiradentes |
+| `angelica` | `123456` | VIAJANTE | Só Manaus e Jalapão |
+
+Todos os viajantes de exemplo têm login (nome em minúsculas, sem acento) e senha `123456`. Na tela de login, **Criar conta** cadastra um viajante novo.
+
 ## Telas da aplicação
+
+O ADMIN vê todas as telas abaixo. O VIAJANTE vê Início, Viagens, Participantes, Destinos da viagem, Agenda de passeios, Roteiro diário, Despesas e o catálogo de Destinos e Passeios, sempre limitados às viagens dele.
 
 | Aba | O que faz |
 |---|---|
+| Login / Criar conta | Entrada no sistema; a senha é conferida pelo banco (`crypt`/pgcrypto) |
+| Usuários (ADMIN) | Cria logins, muda perfil, desativa contas e redefine senhas |
+| Minha conta | Dados da conta, edição do próprio nome e troca de senha |
 | Viagens | Cadastro de viagens, com total gasto e situação do orçamento |
 | Viajantes / Reservas | Cadastro de viajantes e vínculo com as viagens |
 | Destinos / Passeios | Catálogo de destinos e dos passeios de cada destino |

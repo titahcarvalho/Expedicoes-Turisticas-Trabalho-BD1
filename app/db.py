@@ -16,6 +16,10 @@ ARQUIVO_CONFIG = os.path.join(PASTA_APP, "config.ini")
 
 _conexao = None
 
+# Viajante conectado ("" = sem restrição: ADMIN ou ninguém logado).
+# Fica guardado aqui para ser reaplicado se a conexão for reaberta.
+_viajante_sessao = ""
+
 
 class ErroBanco(Exception):
     """Erro do banco já traduzido para uma mensagem amigável."""
@@ -47,7 +51,29 @@ def conexao():
             _conexao = psycopg2.connect(**ler_config())
         except psycopg2.Error as erro:
             raise ErroBanco(f"Não foi possível conectar ao PostgreSQL:\n{erro}")
+        _aplicar_sessao(_conexao)
     return _conexao
+
+
+def _aplicar_sessao(con):
+    with con.cursor() as cur:
+        cur.execute("SELECT set_config('app.id_viajante', %s, false)",
+                    (_viajante_sessao,))
+    con.commit()
+
+
+def definir_sessao(id_viajante):
+    """
+    Informa ao PostgreSQL qual viajante está usando o sistema.
+    As funções e triggers do banco (sql/06_Usuarios.sql) leem esse valor
+    para filtrar e proteger as viagens. None = sem restrição (ADMIN).
+    """
+    global _viajante_sessao
+    _viajante_sessao = "" if id_viajante is None else str(id_viajante)
+    try:
+        _aplicar_sessao(conexao())
+    except psycopg2.Error as erro:
+        raise ErroBanco(traduzir_erro(erro))
 
 
 def fechar():
@@ -111,6 +137,12 @@ MENSAGENS_RESTRICOES = {
     "chk_periodo_destino_via": "A data de saída do destino não pode ser anterior à de chegada.",
     "passeio_viaj_turno_check": "Turno inválido. Use Manhã, Tarde ou Noite.",
     "uq_passeio_data_turno": "RN03: já existe um passeio nesta viagem no mesmo dia e turno.",
+    "uq_usuario_login": "Este login já está em uso. Escolha outro.",
+    "uq_usuario_viajante": "Este viajante já tem um login.",
+    "chk_login_formato": ("O login deve ter de 3 a 30 caracteres: letras minúsculas, "
+                          "números, ponto ou sublinhado (sem espaços nem acentos)."),
+    "chk_perfil_usuario": "Perfil inválido. Use ADMIN ou VIAJANTE.",
+    "chk_viajante_do_usuario": "Usuários com perfil VIAJANTE precisam estar ligados a um viajante.",
 }
 
 
@@ -135,6 +167,8 @@ def traduzir_erro(erro):
         return "O registro relacionado informado não existe."
 
     if codigo == "23502":  # not_null_violation
+        if diag.column_name == "senha_hash":
+            return "Informe a senha."
         return f"O campo '{diag.column_name}' é obrigatório."
 
     if codigo and codigo.startswith("22"):  # erros de dados (data, número...)

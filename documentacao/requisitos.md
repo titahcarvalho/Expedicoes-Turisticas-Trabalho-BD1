@@ -14,6 +14,7 @@ O sistema deverá permitir que o viajante:
 - **RF04 — Gerenciar hospedagens:** cadastrar informações sobre hospedagens utilizadas ou planejadas.
 - **RF05 — Gerenciar despesas:** registrar gastos e acompanhar o orçamento de cada viagem.
 - **RF06 — Gerenciar transportes:** cadastrar informações sobre voos, ônibus e outros meios de transporte.
+- **RF08 — Controle de acesso:** cada pessoa entra com login e senha. O perfil ADMIN vê e altera todas as viagens e gerencia os usuários; o perfil VIAJANTE vê e altera apenas as viagens de que participa. Novos viajantes podem criar a própria conta na tela de login.
 
 
 Regras de negócio estabelecem as condições que o sistema precisa respeitar.
@@ -37,3 +38,11 @@ RN05 — Período de hospedagem e transporte: As datas de hospedagem e os horár
 RN06 — Associação de passeios e hospedagens: Passeios e hospedagens somente podem ser associados a destinos que façam parte da viagem correspondente. (Hospedagem na Rússia, viagem para o Japão)
 
 RN07 — Período dos passeios: Os passeios devem ocorrer dentro do período da viagem à qual pertencem.
+
+RN08 — Administrador: O sistema deve ter sempre pelo menos um usuário ADMIN ativo.
+
+RN09 — Acesso às viagens: Um usuário VIAJANTE só pode consultar e alterar viagens em que tenha reserva, assim como os destinos, passeios, participantes e despesas dessas viagens.
+
+RN10 — Criador da viagem: Quem cria uma viagem passa a participar dela automaticamente.
+
+RN11 — Catálogo e contas: Destinos e passeios só podem ser alterados ou excluídos pelo ADMIN (o viajante pode incluir novos). Cada viajante altera apenas os próprios dados e a própria senha.

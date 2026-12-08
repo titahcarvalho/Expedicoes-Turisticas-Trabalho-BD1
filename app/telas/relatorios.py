@@ -115,6 +115,20 @@ JOIN despesas d  ON d.id_despesas = h.id_despesas
 JOIN viagem v    ON v.id_viagem = d.id_viagem
 JOIN destinos de ON de.id_destino = h.id_destino
 ORDER BY h.data_entrada;"""),
+
+    "Usuários e último acesso": (
+        "Logins do sistema, perfil e quantas viagens cada um enxerga (view vw_usuarios).",
+        """SELECT login, perfil, viajante, ativo, ultimo_acesso, viagens
+FROM vw_usuarios
+ORDER BY ultimo_acesso DESC NULLS LAST, login;"""),
+
+    "Viajantes sem login": (
+        "Pessoas cadastradas que ainda não têm acesso ao sistema (LEFT JOIN com IS NULL).",
+        """SELECT vj.id_viajante, vj.nome
+FROM viajante vj
+LEFT JOIN usuario u ON u.id_viajante = vj.id_viajante
+WHERE u.id_usuario IS NULL
+ORDER BY vj.nome;"""),
 }
 
 

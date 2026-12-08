@@ -142,7 +142,8 @@ class Campo:
     """
 
     def __init__(self, nome, rotulo, tipo="texto", obrigatorio=False,
-                 somente_leitura=False, opcoes=None, sql_opcoes=None, largura=30):
+                 somente_leitura=False, opcoes=None, sql_opcoes=None, largura=30,
+                 secreto=False):
         self.nome = nome
         self.rotulo = rotulo
         self.tipo = tipo
@@ -151,6 +152,7 @@ class Campo:
         self.opcoes = opcoes or []
         self.sql_opcoes = sql_opcoes
         self.largura = largura
+        self.secreto = secreto  # senha: mostra * no lugar das letras
         self.widget = None
 
 
@@ -175,7 +177,8 @@ class Formulario(ttk.Frame):
                 widget = ttk.Combobox(self, width=campo.largura, state="readonly",
                                       values=campo.opcoes)
             else:
-                widget = ttk.Entry(self, width=campo.largura)
+                widget = ttk.Entry(self, width=campo.largura,
+                                   show="*" if campo.secreto else "")
             if campo.somente_leitura:
                 widget.configure(state="disabled")
             widget.grid(row=linha * 2 + 1, column=col, sticky="ew",
@@ -316,7 +319,8 @@ class TelaCadastro(ttk.Frame):
 
     def __init__(self, master, titulo, campos, chave, sql_listar, sql_buscar,
                  sql_inserir, sql_atualizar, sql_excluir, descricao="",
-                 aviso_exclusao="Deseja excluir o registro selecionado?"):
+                 aviso_exclusao="Deseja excluir o registro selecionado?",
+                 permite_excluir=True):
         super().__init__(master, padding=(28, 22))
         self.chave = chave
         self.sql_listar = sql_listar
@@ -347,8 +351,9 @@ class TelaCadastro(ttk.Frame):
                    command=self.salvar).pack(side="left")
         ttk.Button(botoes, text="Limpar / Novo", command=self.novo).pack(
             side="left", padx=8)
-        ttk.Button(botoes, text="Excluir", style="Perigo.TButton",
-                   command=self.excluir).pack(side="right")
+        if permite_excluir:
+            ttk.Button(botoes, text="Excluir", style="Perigo.TButton",
+                       command=self.excluir).pack(side="right")
 
         # ---- cartão da lista ----
         cartao, conteudo = card(self)

@@ -154,6 +154,33 @@ def aplicar(raiz):
           darkcolor=[("active", COR["primaria"])],
           bordercolor=[("active", COR["primaria"])])
 
+    # ---------- login e usuário conectado ----------
+    s.configure("Login.TFrame", background=COR["lateral"])
+    s.configure("LoginMarca.TLabel", background=COR["lateral"], foreground="white",
+                font=FONTE["titulo"])
+    s.configure("LoginSub.TLabel", background=COR["lateral"],
+                foreground=COR["lateral_texto"], font=FONTE["subtitulo"])
+    s.configure("LoginTitulo.TLabel", background=COR["card"], font=FONTE["logo"])
+    s.configure("Erro.TLabel", background=COR["card"], foreground=COR["perigo"],
+                font=FONTE["negrito"])
+    s.configure("Link.TButton", background=COR["card"], foreground=COR["primaria"],
+                bordercolor=COR["card"], lightcolor=COR["card"], darkcolor=COR["card"],
+                focuscolor=COR["card"], padding=(4, 4), font=FONTE["negrito"])
+    s.map("Link.TButton", background=[("active", COR["primaria_clara"])])
+    s.configure("LateralNome.TLabel", background=COR["lateral"], foreground="white",
+                font=FONTE["negrito"])
+    s.configure("LateralPerfil.TLabel", background=COR["lateral"],
+                foreground=COR["lateral_grupo"], font=FONTE["secao"])
+    s.configure("LateralConta.TButton", background=COR["lateral_hover"],
+                foreground=COR["lateral_texto"], bordercolor=COR["lateral_hover"],
+                lightcolor=COR["lateral_hover"], darkcolor=COR["lateral_hover"],
+                focuscolor=COR["lateral_hover"], padding=(10, 4), font=FONTE["pequena"])
+    s.map("LateralConta.TButton",
+          background=[("active", COR["primaria"])],
+          lightcolor=[("active", COR["primaria"])],
+          darkcolor=[("active", COR["primaria"])],
+          foreground=[("active", "white")])
+
     # ---------- campos ----------
     s.configure("TEntry", fieldbackground=COR["card"], bordercolor=COR["borda"],
                 lightcolor=COR["card"], darkcolor=COR["card"], padding=5,

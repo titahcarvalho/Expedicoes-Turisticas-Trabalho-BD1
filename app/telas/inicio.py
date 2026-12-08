@@ -1,26 +1,37 @@
 """
-Painel inicial: visão geral de todas as viagens.
+Painel inicial. O ADMIN vê todas as viagens; o VIAJANTE vê só as dele,
+porque todas as consultas filtram com pode_acessar_viagem(id_viagem).
 """
 
 import tkinter as tk
 from tkinter import messagebox, ttk
 
 import db
+import sessao
 from componentes import Tabela, cabecalho, card, moeda
 from estilo import COR, estilo_barra
 
 SQL_INDICADORES = """
-    SELECT (SELECT COUNT(*) FROM viagem)                     AS viagens,
-           (SELECT COUNT(*) FROM viajante)                   AS viajantes,
-           (SELECT COUNT(*) FROM destinos)                   AS destinos,
-           (SELECT COUNT(*) FROM passeio_viaj)               AS passeios,
-           (SELECT COALESCE(SUM(valor), 0) FROM despesas)    AS total_despesas,
-           (SELECT COALESCE(SUM(orcamento), 0) FROM viagem)  AS total_orcamento
+    SELECT (SELECT COUNT(*) FROM viagem
+             WHERE pode_acessar_viagem(id_viagem))            AS viagens,
+           (SELECT COUNT(*) FROM viajante vj
+             WHERE usuario_atual_viajante() IS NULL
+                OR EXISTS (SELECT 1 FROM reserva r
+                            WHERE r.id_viajante = vj.id_viajante
+                              AND pode_acessar_viagem(r.id_viagem))) AS viajantes,
+           (SELECT COUNT(*) FROM destinos)                     AS destinos,
+           (SELECT COUNT(*) FROM passeio_viaj
+             WHERE pode_acessar_viagem(id_viagem))            AS passeios,
+           (SELECT COALESCE(SUM(valor), 0) FROM despesas
+             WHERE pode_acessar_viagem(id_viagem))            AS total_despesas,
+           (SELECT COALESCE(SUM(orcamento), 0) FROM viagem
+             WHERE pode_acessar_viagem(id_viagem))            AS total_orcamento
 """
 
 SQL_ORCAMENTOS = """
     SELECT viagem, orcamento, total_despesas, percentual_usado, situacao
     FROM vw_orcamento_viagem
+    WHERE pode_acessar_viagem(id_viagem)
     ORDER BY percentual_usado DESC NULLS LAST
 """
 
@@ -28,18 +39,22 @@ SQL_PENDENCIAS = """
     SELECT 'Orçamento excedido' AS alerta, viagem
     FROM vw_orcamento_viagem
     WHERE situacao = 'Orçamento excedido'
+      AND pode_acessar_viagem(id_viagem)
     UNION ALL
     SELECT 'Sem destino cadastrado', v.nome
     FROM viagem v
     WHERE NOT EXISTS (SELECT 1 FROM destino_via dv WHERE dv.id_viagem = v.id_viagem)
+      AND pode_acessar_viagem(v.id_viagem)
     UNION ALL
     SELECT 'Sem viajantes', v.nome
     FROM viagem v
     WHERE NOT EXISTS (SELECT 1 FROM reserva r WHERE r.id_viagem = v.id_viagem)
+      AND pode_acessar_viagem(v.id_viagem)
     UNION ALL
     SELECT 'Sem hospedagem', v.nome
     FROM viagem v
     WHERE v.data_fim > v.data_inicio
+      AND pode_acessar_viagem(v.id_viagem)
       AND NOT EXISTS (SELECT 1
                       FROM despesas d
                       JOIN hospedagem h ON h.id_despesas = d.id_despesas
@@ -51,6 +66,7 @@ SQL_PROXIMAS = """
            viajantes, destinos, passeios
     FROM vw_resumo_viagem
     WHERE data_fim >= CURRENT_DATE
+      AND pode_acessar_viagem(id_viagem)
     ORDER BY data_inicio
     LIMIT 6
 """
@@ -61,7 +77,13 @@ MAX_BARRAS = 5
 class TelaInicio(ttk.Frame):
     def __init__(self, master):
         super().__init__(master, padding=(28, 22))
-        cabecalho(self, "Visão geral", "Resumo do planejamento de todas as viagens.")
+        self.admin = sessao.eh_admin()
+        if self.admin:
+            cabecalho(self, "Visão geral", "Resumo do planejamento de todas as viagens.")
+        else:
+            primeiro_nome = sessao.nome().split()[0] if sessao.nome() else ""
+            cabecalho(self, f"Olá, {primeiro_nome}",
+                      "Resumo das suas viagens: orçamento, pendências e próximas saídas.")
 
         corpo = ttk.Frame(self)
         corpo.pack(fill="both", expand=True)
@@ -72,8 +94,10 @@ class TelaInicio(ttk.Frame):
         # ---- indicadores ----
         self.indicadores = {}
         definicoes = [
-            ("viagens", "VIAGENS PLANEJADAS", COR["primaria"]),
-            ("viajantes", "VIAJANTES", "#2563EB"),
+            ("viagens", "VIAGENS PLANEJADAS" if self.admin else "MINHAS VIAGENS",
+             COR["primaria"]),
+            ("viajantes", "VIAJANTES" if self.admin else "COMPANHEIROS DE VIAGEM",
+             "#2563EB"),
             ("destinos", "DESTINOS", "#7C3AED"),
             ("total_despesas", "TOTAL EM DESPESAS", COR["alerta"]),
         ]
@@ -123,7 +147,11 @@ class TelaInicio(ttk.Frame):
 
         dados = dict(zip(colunas, linhas[0]))
         self._indicador("viagens", dados["viagens"], f"{dados['passeios']} passeios agendados")
-        self._indicador("viajantes", dados["viajantes"], "cadastrados")
+        if self.admin:
+            self._indicador("viajantes", dados["viajantes"], "cadastrados")
+        else:  # não conta a própria pessoa
+            self._indicador("viajantes", max(dados["viajantes"] - 1, 0),
+                            "nas suas viagens")
         self._indicador("destinos", dados["destinos"], "no catálogo")
         self._indicador("total_despesas", moeda(dados["total_despesas"]),
                         f"de {moeda(dados['total_orcamento'])} orçados")
@@ -170,7 +198,8 @@ class TelaInicio(ttk.Frame):
         restantes = len(linhas) - MAX_BARRAS
         if restantes > 0:
             ttk.Label(self.lista_orcamento,
-                      text=f"+ {restantes} viagem(ns) em Orçamento e relatórios",
+                      text=(f"+ {restantes} viagem(ns) em Orçamento e relatórios"
+                            if self.admin else f"+ {restantes} viagem(ns) em Despesas"),
                       style="CardSuave.TLabel").pack(anchor="w")
 
     def _mostrar_pendencias(self, linhas):
