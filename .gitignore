@@ -7,7 +7,10 @@ __pycache__/
 # Configurações locais
 .env
 # Arquivos temporários do sistema
-*.logapp/config.ini
+*.log
+
+# Conexão local com o banco (contém senha)
+app/config.ini
 venv/
 .vscode/
 .dbeaver/
