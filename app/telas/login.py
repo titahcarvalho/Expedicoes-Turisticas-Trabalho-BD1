@@ -7,6 +7,8 @@ Quem cria a conta vira um VIAJANTE novo e já entra no sistema.
 
 import tkinter as tk
 from tkinter import ttk
+from pathlib import Path
+from PIL import Image, ImageTk, ImageOps
 
 import db
 import sessao
@@ -20,9 +22,21 @@ class TelaLogin(ttk.Frame):
     def __init__(self, master, ao_entrar):
         super().__init__(master, style="Login.TFrame")
         self.ao_entrar = ao_entrar
+        # Carrega a imagem de fundo
+        caminho_imagem = (
+            Path(__file__).resolve().parent.parent
+            / "assets" / "login_background.png"
+        )
+
+        self.imagem_original = Image.open(caminho_imagem)
+        self.imagem_fundo = None
+
+        self.fundo = tk.Label(self, borderwidth=0, highlightthickness=0)
+        self.fundo.place(x=0, y=0, relwidth=1, relheight=1)
+        self.fundo.lower()
 
         centro = ttk.Frame(self, style="Login.TFrame")
-        centro.place(relx=0.5, rely=0.5, anchor="center")
+        centro.place(relx=0.28, rely=0.5, anchor="center")
 
         marca = ttk.Frame(centro, style="Login.TFrame")
         marca.pack(anchor="w", pady=(0, 4))
@@ -40,6 +54,23 @@ class TelaLogin(ttk.Frame):
                                "eduardo / 123456",
                   style="LoginSub.TLabel").pack(anchor="w", pady=(14, 0))
         self.mostrar_entrar()
+        self.bind("<Configure>", self.redimensionar_fundo)
+            
+    def redimensionar_fundo(self, event):
+        largura = event.width
+        altura = event.height
+
+        if largura <= 1 or altura <= 1:
+            return
+
+        imagem = ImageOps.fit(
+            self.imagem_original,
+            (largura, altura),
+            method=Image.Resampling.LANCZOS
+        )
+
+        self.imagem_fundo = ImageTk.PhotoImage(imagem)
+        self.fundo.configure(image=self.imagem_fundo)
 
     # --------------------------------------------------------------
     def _limpar(self):

@@ -1,1 +1,2 @@
 psycopg2-binary>=2.9
+Pillow>=13.0.0
